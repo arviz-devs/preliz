@@ -76,3 +76,29 @@ def test_censored_skewness_kurtosis_entropy(dist, lower, upper):
         pmf = np.exp(cen_dist.logpdf(np.arange(lower, upper + 1)))
         assert_almost_equal(pmf.sum(), 1)
         assert_almost_equal(cen_dist.entropy(), -np.sum(pmf * np.log(pmf)))
+
+
+@pytest.mark.parametrize(
+    "dist, lower, upper",
+    [
+        (Normal(0, 1), -1, 1),
+        (Normal(0, 1), -np.inf, 1),
+        (Normal(0, 1), 0, 0),
+        (Poisson(3.5), 1, 6),
+    ],
+)
+def test_censored_cdf_bounds(dist, lower, upper):
+    cen_dist = Censored(dist, lower, upper)
+
+    assert_almost_equal(cen_dist.cdf(upper), 1.0)
+    assert_almost_equal(cen_dist.sf(upper), 0.0)
+    assert np.isnan(cen_dist.cdf(np.nan))
+
+    if np.isfinite(lower):
+        assert_almost_equal(cen_dist.cdf(lower - 1), 0.0)
+        if lower < upper:
+            assert_almost_equal(cen_dist.cdf(lower), dist.cdf(lower))
+
+    if dist.kind == "discrete":
+        support = np.arange(lower, upper + 1)
+        assert_almost_equal(cen_dist.cdf(support), np.cumsum(cen_dist.pdf(support)))
