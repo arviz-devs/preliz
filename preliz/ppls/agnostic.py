@@ -8,7 +8,6 @@ from contextlib import contextmanager
 
 import matplotlib.pyplot as plt
 import numpy as np
-from arviz_base import extract
 
 from preliz import distributions
 from preliz.distributions import Gamma, HalfNormal, Normal
@@ -81,6 +80,8 @@ def posterior_to_prior(model, idata, new_families=None, engine="auto"):
 
 
 def back_fitting_idata(idata, model_info, new_families):
+    from arviz_base import extract
+
     new_priors = {}
     posterior = extract(idata)
 
