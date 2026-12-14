@@ -182,7 +182,7 @@ class Censored(DistributionTransformer):
     def cdf(self, x):
         x = np.asarray(x)
         vals = self.dist.cdf(x)
-        return np.where(x < self.lower, 0, np.where(x > self.upper, 1, vals))
+        return np.where(x < self.lower, 0, np.where(x >= self.upper, 1, vals))
 
     def ppf(self, q):
         return np.clip(self.dist.ppf(q), self.lower, self.upper)
