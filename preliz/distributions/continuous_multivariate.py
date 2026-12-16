@@ -910,8 +910,9 @@ class MvNormal(Continuous):
         if kind != "pdf" and baseline:
             warnings.warn("baseline is only applicable to PDF plots")
         args = dict(zip(self.param_names, self.params))
-        cov, tau = args.get("cov", None), args.get("tau", None)
+        param_name = self.param_names[1]
         self.__init__(**args)
+        dim = len(self.mu)
         if kind == "pdf":
             w_checkbox_marginals = widgets.Checkbox(
                 value=True,
@@ -924,13 +925,52 @@ class MvNormal(Continuous):
             plot_widgets = {}
         for index, mu in enumerate(self.params[0]):
             plot_widgets[f"mu-{index + 1}"] = get_slider(
-                f"mu-{index + 1}", mu, *self.params_support[0]
+                f"mu-{index + 1}", float(mu), *self.params_support[0]
             )
+
+        if dim == 2:
+            sigma = np.sqrt(np.diag(self.cov))
+            rho = 0.5 * (self.cov[0, 1] + self.cov[1, 0]) / np.prod(sigma)
+            for index, value in enumerate(sigma):
+                plot_widgets[f"sigma-{index + 1}"] = get_slider(
+                    f"sigma-{index + 1}", float(value), *self.params_support[1]
+                )
+            plot_widgets["rho"] = widgets.FloatSlider(
+                min=-0.99,
+                max=0.99,
+                step=0.01,
+                value=float(np.clip(rho, -0.99, 0.99)),
+                description="rho",
+                style={"description_width": "initial"},
+            )
+        else:
+            chol = np.linalg.cholesky(0.5 * (self.cov + self.cov.T))
+            for row in range(dim):
+                for column in range(row + 1):
+                    name = f"chol-{row + 1}-{column + 1}"
+                    support = self.params_support[1] if row == column else (-np.inf, np.inf)
+                    plot_widgets[name] = get_slider(name, float(chol[row, column]), *support)
 
         def plot(**args):
             if kind == "pdf":
                 marginals = args.pop("marginals")
-            params = {"mu": np.asarray(list(args.values()), dtype=float), "cov": cov, "tau": tau}
+            mu = np.asarray([args[f"mu-{index + 1}"] for index in range(dim)], dtype=float)
+            if dim == 2:
+                sigma = np.asarray([args["sigma-1"], args["sigma-2"]], dtype=float)
+                rho = args["rho"]
+                cov = np.array(
+                    [
+                        [sigma[0] ** 2, rho * sigma[0] * sigma[1]],
+                        [rho * sigma[0] * sigma[1], sigma[1] ** 2],
+                    ]
+                )
+            else:
+                chol = np.zeros((dim, dim))
+                for row in range(dim):
+                    for column in range(row + 1):
+                        chol[row, column] = args[f"chol-{row + 1}-{column + 1}"]
+                cov = chol @ chol.T
+            params = {"mu": mu, param_name: cov if param_name == "cov" else np.linalg.inv(cov)}
             self.__init__(**params)
             if kind == "pdf":
                 plot_mvnormal(
