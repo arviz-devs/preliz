@@ -1,4 +1,5 @@
 import numpy as np
+from scipy.special import xlogy
 
 from preliz.distributions.distributions import DistributionTransformer
 from preliz.internal.distribution_helper import all_not_none, eps, summation_xvals
@@ -97,11 +98,15 @@ class Hurdle(DistributionTransformer):
 
     def var(self):
         x_values = summation_xvals(self, "full")
+        # pdf(0) is the point mass 1 - psi, its term is added separately
+        x_values = x_values[x_values != 0]
         pdf = self.pdf(x_values)
+        mean = self.mean()
+        atom = (1 - self.psi) * mean**2
         if self.kind == "discrete":
-            return np.sum((x_values - self.mean()) ** 2 * pdf)
+            return atom + np.sum((x_values - mean) ** 2 * pdf)
         else:
-            return np.trapezoid((x_values - self.mean()) ** 2 * pdf, x_values)
+            return atom + np.trapezoid((x_values - mean) ** 2 * pdf, x_values)
 
     def std(self):
         return self.var() ** 0.5
@@ -163,11 +168,13 @@ class Hurdle(DistributionTransformer):
 
     def entropy(self):
         x_values = summation_xvals(self, "restricted")
-        logpdf = self.logpdf(x_values)
+        x_values = x_values[x_values != 0]
+        pdf = self.pdf(x_values)
+        atom = -xlogy(1 - self.psi, 1 - self.psi)
         if self.kind == "discrete":
-            return -np.sum(np.exp(logpdf) * logpdf)
+            return atom - np.sum(xlogy(pdf, pdf))
         else:
-            return -np.trapezoid(np.exp(logpdf) * logpdf, x_values)
+            return atom - np.trapezoid(xlogy(pdf, pdf), x_values)
 
     def _fit_moments(self, mean, sigma):
         self.dist._fit_moments(mean, sigma)

@@ -1,8 +1,10 @@
 import numpy as np
 import pytest
-from numpy.testing import assert_almost_equal
+from numpy.testing import assert_allclose, assert_almost_equal
+from scipy import stats
 
 from preliz.distributions import (
+    DiscreteUniform,
     Gamma,
     Hurdle,
     LogNormal,
@@ -10,6 +12,7 @@ from preliz.distributions import (
     Normal,
     Poisson,
     Truncated,
+    Uniform,
 )
 from preliz.internal.distribution_helper import eps
 
@@ -72,3 +75,38 @@ def test_hurdle_vs_random(dist):
     assert_almost_equal(hurdle_dist.mean(), rvs.mean(), decimal=2)
     assert_almost_equal(hurdle_dist.var(), rvs.var(), decimal=0)
     assert_almost_equal(hurdle_dist.std(), rvs.std(), decimal=0)
+
+
+@pytest.mark.parametrize(
+    "dist, scipy_dist",
+    [
+        (Gamma(mu=3, sigma=1), stats.gamma(9, scale=1 / 3)),
+        (Normal(0, 2), stats.halfnorm(scale=2)),
+        (Uniform(1, 3), stats.uniform(1, 2)),
+    ],
+)
+def test_hurdle_continuous_point_mass(dist, scipy_dist):
+    psi = 0.6
+    var = psi * scipy_dist.moment(2) - (psi * scipy_dist.mean()) ** 2
+    entropy = stats.entropy([psi, 1 - psi]) + psi * scipy_dist.entropy()
+
+    hurdle_dist = Hurdle(dist, psi=psi)
+    assert_allclose(hurdle_dist.var(), var, rtol=1e-2)
+    assert_allclose(hurdle_dist.entropy(), entropy, rtol=1e-2)
+
+
+@pytest.mark.parametrize(
+    "dist, scipy_dist",
+    [
+        (DiscreteUniform(1, 6), stats.randint(1, 7)),
+        (DiscreteUniform(5, 20), stats.randint(5, 21)),
+    ],
+)
+def test_hurdle_discrete_point_mass(dist, scipy_dist):
+    psi = 0.6
+    var = psi * scipy_dist.moment(2) - (psi * scipy_dist.mean()) ** 2
+    entropy = stats.entropy([psi, 1 - psi]) + psi * scipy_dist.entropy()
+
+    hurdle_dist = Hurdle(dist, psi=psi)
+    assert_allclose(hurdle_dist.var(), var)
+    assert_allclose(hurdle_dist.entropy(), entropy)
