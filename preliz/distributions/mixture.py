@@ -2,7 +2,12 @@ import numpy as np
 from scipy.special import logsumexp
 
 from preliz.distributions.distributions import DistributionTransformer
-from preliz.internal.distribution_helper import all_not_none, num_kurtosis, num_skewness
+from preliz.internal.distribution_helper import (
+    all_not_none,
+    num_kurtosis,
+    num_skewness,
+    summation_xvals,
+)
 from preliz.internal.optimization import find_ppf
 
 
@@ -94,7 +99,7 @@ class Mixture(DistributionTransformer):
         return logsumexp(log_terms, axis=0)
 
     def entropy(self):
-        x_values = self.xvals("restricted")
+        x_values = summation_xvals(self, "restricted")
         logpdf = self.logpdf(x_values)
         with np.errstate(divide="ignore", invalid="ignore"):
             weighted_logpdf = np.exp(logpdf) * logpdf

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from numpy.testing import assert_almost_equal
-from scipy.stats import kurtosis, skew
+from numpy.testing import assert_allclose, assert_almost_equal
+from scipy.stats import entropy, kurtosis, poisson, skew
 
 from preliz.distributions import Mixture, Normal, Poisson
 
@@ -62,3 +62,14 @@ def test_mixture(dist0, dist1, weights):
     # assert c_l >= d_l
     # assert c_u <= d_u
     # assert_almost_equal(cen_dist_inf.hdi(), dist.hdi())
+
+
+def test_mixture_wide_discrete_support():
+    x_vals = np.arange(3000)
+    pmf = 0.5 * poisson(500).pmf(x_vals) + 0.5 * poisson(900).pmf(x_vals)
+    mean = np.sum(x_vals * pmf)
+    var = np.sum((x_vals - mean) ** 2 * pmf)
+
+    mix_dist = Mixture([Poisson(500), Poisson(900)], weights=[0.5, 0.5])
+    assert_allclose(mix_dist.entropy(), entropy(pmf), rtol=1e-2)
+    assert_allclose(mix_dist.kurtosis(), np.sum((x_vals - mean) ** 4 * pmf) / var**2 - 3, rtol=1e-2)

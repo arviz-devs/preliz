@@ -84,10 +84,17 @@ def process_extra(input_string):
     return result_dict
 
 
+def summation_xvals(dist, support):
+    """Values to sum over, every integer for discrete supports of up to a million values."""
+    if dist.kind == "discrete":
+        return dist.xvals(support, n_points=10**6)
+    return dist.xvals(support)
+
+
 def num_skewness(dist):
     mean = dist.mean()
     std = dist.std()
-    x_values = dist.xvals("full")
+    x_values = summation_xvals(dist, "full")
     pdf = dist.pdf(x_values)
     if dist.kind == "discrete":
         return np.sum(((x_values - mean) / std) ** 3 * pdf)
@@ -98,7 +105,7 @@ def num_skewness(dist):
 def num_kurtosis(dist):
     mean = dist.mean()
     std = dist.std()
-    x_values = dist.xvals("full")
+    x_values = summation_xvals(dist, "full")
     pdf = dist.pdf(x_values)
     if dist.kind == "discrete":
         return np.sum(((x_values - mean) / std) ** 4 * pdf) - 3

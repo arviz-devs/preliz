@@ -8,6 +8,7 @@ from scipy.optimize import brentq, least_squares, minimize, minimize_scalar, roo
 from scipy.special import i0, i0e, i1, i1e
 
 from preliz.internal.distribution_helper import init_vals as default_vals
+from preliz.internal.distribution_helper import summation_xvals
 
 
 def optimize_max_ent(dist, lower, upper, mass, none_idx, fixed_params, fixed_stat):
@@ -597,7 +598,7 @@ def find_discrete_mode(dist):
     int
         Mode of the distribution
     """
-    x_vals = dist.xvals("full")
+    x_vals = summation_xvals(dist, "full")
     pmf_vals = dist.pdf(x_vals)
     return int(x_vals[np.argmax(pmf_vals)])
 

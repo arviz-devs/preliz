@@ -1,7 +1,12 @@
 import numpy as np
 
 from preliz.distributions.distributions import DistributionTransformer
-from preliz.internal.distribution_helper import all_not_none, num_kurtosis, num_skewness
+from preliz.internal.distribution_helper import (
+    all_not_none,
+    num_kurtosis,
+    num_skewness,
+    summation_xvals,
+)
 
 
 class Truncated(DistributionTransformer):
@@ -80,7 +85,7 @@ class Truncated(DistributionTransformer):
         self.params_support = (*self.dist.params_support, self.dist.support, self.dist.support)
 
     def mean(self):
-        x_values = self.xvals("full")
+        x_values = summation_xvals(self, "full")
         pdf = self.pdf(x_values)
         if self.kind == "discrete":
             return np.sum(x_values * pdf)
@@ -101,7 +106,7 @@ class Truncated(DistributionTransformer):
         return self.ppf(0.5)
 
     def var(self):
-        x_values = self.xvals("full")
+        x_values = summation_xvals(self, "full")
         pdf = self.pdf(x_values)
         if self.kind == "discrete":
             return np.sum((x_values - self.mean()) ** 2 * pdf)
@@ -145,7 +150,7 @@ class Truncated(DistributionTransformer):
         return np.where((x < self.lower) | (x > self.upper), -np.inf, vals)
 
     def entropy(self):
-        x_values = self.xvals("restricted")
+        x_values = summation_xvals(self, "restricted")
         logpdf = self.logpdf(x_values)
         if self.kind == "discrete":
             return -np.sum(np.exp(logpdf) * logpdf)

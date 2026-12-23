@@ -1,7 +1,7 @@
 import numpy as np
 
 from preliz.distributions.distributions import DistributionTransformer
-from preliz.internal.distribution_helper import all_not_none, eps
+from preliz.internal.distribution_helper import all_not_none, eps, summation_xvals
 
 
 class Hurdle(DistributionTransformer):
@@ -75,7 +75,7 @@ class Hurdle(DistributionTransformer):
         self.params_support = (*self.dist.params_support, (0, 1))
 
     def mean(self):
-        x_values = self.xvals("full")
+        x_values = summation_xvals(self, "full")
         pdf = self.pdf(x_values)
         if self.kind == "discrete":
             return np.sum(x_values * pdf)
@@ -96,7 +96,7 @@ class Hurdle(DistributionTransformer):
         return self.ppf(0.5)
 
     def var(self):
-        x_values = self.xvals("full")
+        x_values = summation_xvals(self, "full")
         pdf = self.pdf(x_values)
         if self.kind == "discrete":
             return np.sum((x_values - self.mean()) ** 2 * pdf)
@@ -162,7 +162,7 @@ class Hurdle(DistributionTransformer):
         return pdf_values
 
     def entropy(self):
-        x_values = self.xvals("restricted")
+        x_values = summation_xvals(self, "restricted")
         logpdf = self.logpdf(x_values)
         if self.kind == "discrete":
             return -np.sum(np.exp(logpdf) * logpdf)
