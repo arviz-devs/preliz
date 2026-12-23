@@ -100,20 +100,18 @@ def match_moments(
             std = from_dist.std()
             is_array_like = False
     else:
-        target_values = []
         mean = np.mean(from_dist)
         std = np.std(from_dist)
-        if "m" in moments:
-            target_values.append(mean)
-        if "v" in moments:
-            target_values.append(np.var(from_dist))
-        if "d" in moments:
-            target_values.append(std)
-        if "s" in moments:
-            target_values.append(np.mean(((from_dist - mean) / std) ** 3))
-        if "k" in moments:
-            target_values.append(np.mean(((from_dist - mean) / std) ** 4))
-        target_values = np.array(target_values)
+        z_vals = (from_dist - mean) / std
+        targets = {
+            "m": mean,
+            "v": np.var(from_dist),
+            "d": std,
+            "s": np.mean(z_vals**3),
+            "k": np.mean(z_vals**4) - 3,
+        }
+        # Same order as `moments` and excess kurtosis, as in Distribution.moments
+        target_values = np.array([targets[m] for m in moments if m in targets])
         is_array_like = True
 
     if not np.any(np.isfinite(target_values)):

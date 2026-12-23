@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from scipy import stats
 
 import preliz as pz
 from preliz.unidimensional.matching import match_moments, match_quantiles
@@ -82,3 +83,17 @@ def test_match_quantiles_plot(normal_dist, gamma_dist):
     assert isinstance(result, tuple)
     assert hasattr(result[0], "mean")
     assert hasattr(result[1], "plot")
+
+
+def test_match_moments_array_order(normal_array):
+    dist_mv, dist_vm = pz.Gamma(), pz.Gamma()
+    match_moments(normal_array, dist_mv, moments="mv")
+    match_moments(normal_array, dist_vm, moments="vm")
+    assert np.allclose(dist_vm.params, dist_mv.params, rtol=1e-3)
+
+
+def test_match_moments_array_kurtosis():
+    sample = pz.StudentT(10, 0, 1).rvs(size=5000, random_state=1)
+    dist = pz.StudentT()
+    match_moments(sample, dist, moments="mvk")
+    assert np.isclose(dist.kurtosis(), stats.kurtosis(sample), rtol=1e-2)
