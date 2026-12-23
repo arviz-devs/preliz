@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 from numpy.testing import assert_almost_equal
 
@@ -43,6 +44,18 @@ response3 = ([9.5], [1], 10, 0, 10, 10, 14)
 def test_combine_roulette(responses, weights, dist_names, params, result):
     dist = combine_roulette(responses, weights, dist_names, params)
     assert_almost_equal(dist.params, result.params, decimal=1)
+
+
+@pytest.mark.parametrize("x_max", [1, 100, 10000])
+def test_combine_roulette_column_width(x_max):
+    weights = [1 / 28, 3 / 28, 6 / 28, 8 / 28, 6 / 28, 3 / 28, 1 / 28]
+    x_vals = [2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5]
+    scale = x_max / 10
+    reference = combine_roulette([(x_vals, weights, 28, 0, 10, 10, 11)], dist_names=["Normal"])
+    scaled = combine_roulette(
+        [([x * scale for x in x_vals], weights, 28, 0, x_max, 10, 11)], dist_names=["Normal"]
+    )
+    np.testing.assert_allclose(scaled.params, np.array(reference.params) * scale, rtol=1e-2)
 
 
 def test_combine_roulette_error():

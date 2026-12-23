@@ -109,11 +109,11 @@ def optimize_quartile(dist, x_vals, none_idx, fixed):
     return opt
 
 
-def optimize_pdf(dist, x_vals, epdf, none_idx, fixed):
+def optimize_pdf(dist, x_vals, epdf, step, none_idx, fixed):
     def func(params, dist, x_vals, epdf):
         params = get_params(dist, params, none_idx, fixed)
         dist._parametrization(**params)
-        loss = dist.pdf(x_vals) - epdf
+        loss = dist.pdf(x_vals) * step - epdf
         return loss
 
     init_vals = np.array(dist.params)[none_idx]
@@ -404,12 +404,13 @@ def relative_error(dist, lower, upper, required_mass):
     return abs((computed_mass - required_mass) / required_mass * 100), computed_mass
 
 
-def fit_to_epdf(selected_distributions, x_vals, epdf, mean, std, x_min, x_max, extra_pros):
+def fit_to_epdf(selected_distributions, x_vals, epdf, mean, std, x_min, x_max, step, extra_pros):
     """
     Minimize the difference between the pdf and the epdf.
 
-    Minimization is done over a grid of values defined by x_min and x_max. This function is
-    intended to be used with pz.roulette
+    Minimization is done over a grid of values defined by x_min and x_max. The values in `epdf`
+    are probability masses of columns of width `step`. This function is intended to be used with
+    pz.roulette
     """
     fitted = Loss(len(selected_distributions))
     for dist in selected_distributions:
@@ -424,7 +425,7 @@ def fit_to_epdf(selected_distributions, x_vals, epdf, mean, std, x_min, x_max, e
         if dist._check_endpoints(x_min, x_max, raise_error=False):
             none_idx, fixed = get_fixed_params(dist)
             dist._fit_moments(mean, std)
-            loss = optimize_pdf(dist, x_vals, epdf, none_idx, fixed)
+            loss = optimize_pdf(dist, x_vals, epdf, step, none_idx, fixed)
 
             fitted.update(loss, dist)
 

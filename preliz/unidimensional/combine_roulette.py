@@ -72,9 +72,10 @@ def combine_roulette(responses, weights=None, dist_names=None, params=None):
         var += pdf_i * (x_i - mean) ** 2
     std = var**0.5
 
-    # Assuming all the elicited distributions have the same x_min and x_max
+    # Assuming all the elicited distributions have the same x_min, x_max and ncols
     x_min = responses[0][3]
     x_max = responses[0][4]
+    step = (x_max - x_min) / (responses[0][6] - 1)
 
     fitted_dist = fit_to_epdf(
         get_distributions(dist_names),
@@ -84,6 +85,7 @@ def combine_roulette(responses, weights=None, dist_names=None, params=None):
         std,
         x_min,
         x_max,
+        step,
         extra_pros,
     )
 
