@@ -1,7 +1,6 @@
 import warnings
 
 import numpy as np
-from scipy.stats import kurtosis, skew
 
 from preliz.internal.distribution_helper import valid_distribution
 from preliz.internal.optimization import get_fixed_params, optimize_moments, optimize_quantiles
@@ -101,11 +100,17 @@ def match_moments(
             std = from_dist.std()
             is_array_like = False
     else:
-        mean = np.mean(from_dist)
-        std = np.std(from_dist)
-        # Same order as `moments` and excess kurtosis, as in Distribution.moments
-        functions = {"m": np.mean, "v": np.var, "d": np.std, "s": skew, "k": kurtosis}
-        target_values = np.array([functions[m](from_dist) for m in moments if m in functions])
+        sample = np.asanyarray(from_dist)
+        mean = np.mean(sample)
+        std = np.std(sample)
+        functions = {
+            "m": np.mean,
+            "v": np.var,
+            "d": np.std,
+            "s": lambda x: np.mean(np.power((x - mean) / std, 3)),
+            "k": lambda x: np.mean(np.power((x - mean) / std, 4)) - 3,
+        }
+        target_values = np.array([functions[m](sample) for m in moments if m in functions])
         is_array_like = True
 
     if not np.any(np.isfinite(target_values)):

@@ -99,6 +99,14 @@ def test_match_moments_array_kurtosis():
     assert np.isclose(dist.kurtosis(), stats.kurtosis(sample), rtol=1e-2)
 
 
+@pytest.mark.parametrize("moments", ["ms", "mk"])
+def test_match_moments_multidimensional_array(moments):
+    sample = pz.Gamma(3, 0.5).rvs(size=(4, 1000), random_state=1)
+    flat_fit = match_moments(sample.ravel(), pz.Gamma(), moments=moments, plot=False)
+    shaped_fit = match_moments(sample, pz.Gamma(), moments=moments, plot=False)
+    np.testing.assert_allclose(shaped_fit.params, flat_fit.params)
+
+
 def test_match_moments_constant_array(recwarn):
     dist = pz.Normal(sigma=1)
     match_moments(np.full(4, 2.0), dist, moments="m", plot=False)
