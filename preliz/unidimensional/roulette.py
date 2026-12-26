@@ -167,6 +167,7 @@ class Roulette:
                     std,
                     self._x_min,
                     self._x_max,
+                    (self._x_max - self._x_min) / (self._ncols - 1),
                     extra_pros,
                 )
 
