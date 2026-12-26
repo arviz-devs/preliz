@@ -97,3 +97,10 @@ def test_match_moments_array_kurtosis():
     dist = pz.StudentT()
     match_moments(sample, dist, moments="mvk")
     assert np.isclose(dist.kurtosis(), stats.kurtosis(sample), rtol=1e-2)
+
+
+def test_match_moments_constant_array(recwarn):
+    dist = pz.Normal(sigma=1)
+    match_moments(np.full(4, 2.0), dist, moments="m", plot=False)
+    assert np.isclose(dist.mu, 2.0)
+    assert not [w for w in recwarn if w.category is RuntimeWarning]
