@@ -3,7 +3,7 @@ import pytest
 from numpy.testing import assert_almost_equal
 
 from preliz import combine_roulette
-from preliz.distributions import BetaScaled, LogNormal, StudentT
+from preliz.distributions import BetaScaled, LogNormal, Poisson, StudentT
 
 response0 = (
     [1.5, 2.5, 3.5],
@@ -56,6 +56,23 @@ def test_combine_roulette_column_width(x_max):
         [([x * scale for x in x_vals], weights, 28, 0, x_max, 10, 11)], dist_names=["Normal"]
     )
     np.testing.assert_allclose(scaled.params, np.array(reference.params) * scale, rtol=1e-2)
+
+
+@pytest.mark.parametrize("step", [0.1, 0.5, 1, 2])
+def test_combine_roulette_discrete_column_mass(step):
+    mu = 4
+    x_max = 24
+    outcomes = np.arange(x_max)
+    columns = (outcomes / step).astype(int)
+    masses = np.bincount(columns, weights=Poisson(mu).pdf(outcomes))
+    occupied = np.flatnonzero(masses)
+    centers = (occupied + 0.5) * step
+    weights = masses[occupied] / masses.sum()
+    response = (centers, weights, 100, 0, x_max, 10, int(x_max / step) + 1)
+
+    fitted = combine_roulette([response], dist_names=["Poisson"])
+
+    assert fitted.mu == pytest.approx(mu, abs=1e-5)
 
 
 def test_combine_roulette_error():

@@ -109,18 +109,28 @@ def optimize_quartile(dist, x_vals, none_idx, fixed):
     return opt
 
 
-def optimize_pdf(dist, x_vals, epdf, step, none_idx, fixed):
-    def func(params, dist, x_vals, epdf):
+def optimize_pdf(dist, x_vals, epdf, x_min, step, none_idx, fixed):
+    if dist.kind == "discrete":
+        # Derive both edges from the grid origin so adjacent columns share an edge.
+        columns = np.rint((np.asarray(x_vals) - x_min) / step - 0.5)
+        # A half-open bin [a, b) contains integers from ceil(a) through ceil(b) - 1.
+        lower = np.ceil(x_min + columns * step) - 1
+        upper = np.ceil(x_min + (columns + 1) * step) - 1
+
+    def func(params):
         params = get_params(dist, params, none_idx, fixed)
         dist._parametrization(**params)
-        loss = dist.pdf(x_vals) * step - epdf
-        return loss
+        if dist.kind == "discrete":
+            mass = dist.cdf(upper) - dist.cdf(lower)
+        else:
+            mass = dist.pdf(x_vals) * step
+        return mass - epdf
 
     init_vals = np.array(dist.params)[none_idx]
     bounds = np.array(dist.params_support)[none_idx]
     bounds = list(zip(*bounds))
 
-    opt = least_squares(func, x0=init_vals, args=(dist, x_vals, epdf), bounds=bounds)
+    opt = least_squares(func, x0=init_vals, bounds=bounds)
     params = get_params(dist, opt["x"], none_idx, fixed)
     dist._parametrization(**params)
     loss = opt["cost"]
@@ -406,7 +416,7 @@ def relative_error(dist, lower, upper, required_mass):
 
 def fit_to_epdf(selected_distributions, x_vals, epdf, mean, std, x_min, x_max, step, extra_pros):
     """
-    Minimize the difference between the pdf and the epdf.
+    Minimize the difference between fitted and empirical column masses.
 
     Minimization is done over a grid of values defined by x_min and x_max. The values in `epdf`
     are probability masses of columns of width `step`. This function is intended to be used with
@@ -425,7 +435,7 @@ def fit_to_epdf(selected_distributions, x_vals, epdf, mean, std, x_min, x_max, s
         if dist._check_endpoints(x_min, x_max, raise_error=False):
             none_idx, fixed = get_fixed_params(dist)
             dist._fit_moments(mean, std)
-            loss = optimize_pdf(dist, x_vals, epdf, step, none_idx, fixed)
+            loss = optimize_pdf(dist, x_vals, epdf, x_min, step, none_idx, fixed)
 
             fitted.update(loss, dist)
 
