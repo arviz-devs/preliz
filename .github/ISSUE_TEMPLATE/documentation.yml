@@ -1,0 +1,19 @@
+name: Documentation
+description: Report unclear, inaccurate, or missing PreliZ documentation.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Follow the [ArviZ AI usage policy](https://python.arviz.org/en/latest/contributing/ai_policy.html).
+  - type: textarea
+    id: documentation
+    attributes:
+      label: What needs to change?
+      description: Describe what is unclear or missing. Link to the relevant page or example when available.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What were you trying to do?
+      description: Explain where you got stuck and what information would have helped.

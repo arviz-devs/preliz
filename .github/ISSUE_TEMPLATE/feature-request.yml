@@ -1,0 +1,25 @@
+name: Feature request
+description: Propose a feature, API change, or larger refactor.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Discuss the scope with maintainers before opening a pull request and
+        follow the [ArviZ AI usage policy](https://python.arviz.org/en/latest/contributing/ai_policy.html).
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What are you trying to do?
+      description: Explain how the proposal would help with a concrete PreliZ workflow.
+    validations:
+      required: true
+  - type: textarea
+    id: current-workflow
+    attributes:
+      label: Current workflow
+      description: Show how you do this today, including any workaround.
+  - type: textarea
+    id: proposed-workflow
+    attributes:
+      label: Proposed workflow
+      description: Describe how you would like to use PreliZ. An example call or a reference is welcome.

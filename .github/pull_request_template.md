@@ -1,33 +1,23 @@
+<!-- Use a title that summarizes the change. -->
+
 ## Description
+
 <!--
-Thank you so much for your PR! To help us review your contribution, please consider the following points:
+What were you trying to do with PreliZ, and how does this change help?
+Summarize what changed and how you verified it. For visual changes,
+include a rendered example.
+-->
 
-- The PR title should summarize the changes, for example "Add Poisson distribution".
-  Avoid non-descriptive titles such as "Addresses issue #42".
+## Related issues and discussions
 
-- The description should provide at least 1-2 sentences describing the pull request in detail and
-  link to any relevant issues.
+<!-- Link relevant issues or discussions. Use Closes #123 if this PR resolves issue 123. -->
 
-- Please prefix the title of incomplete contributions with [WIP] (to indicate a work in
-  progress). WIPs may be useful to (1) indicate you are working on something to avoid
-  duplicated work, (2) request a broad review of functionality or API, or (3) seek collaborators. -->
+## AI use
+
+<!-- Name the AI tools you used and describe how you used them, or write "None". -->
 
 ## Checklist
-<!-- Feel free to remove check-list items that aren't relevant to your change -->
 
-- [ ] Code style is correct (follows ruff guidelines)
-- [ ] Includes new or updated tests to cover the new feature
-- [ ] New features are properly documented (with an example if appropriate)
-- [ ] Includes a sample plot to visually illustrate the changes (only for plot-related functions)
-
-<!--
-Also, please consider reading the contributing guidelines and code of conduct carefully before submitting the PR. They are available at
-- https://github.com/arviz-devs/preliz/blob/main/CONTRIBUTING.md
-- https://github.com/arviz-devs/preliz/blob/main/CODE_OF_CONDUCT.md
-
-We understand that PRs can sometimes be overwhelming, especially as the
-reviews start coming in. Please let us know if the reviews are unclear or
-the recommended next step seems overly demanding, if you would like help in
-addressing a reviewer's comments, or if you have been waiting too long to hear
-back on your PR.
--->
+- [ ] I have read and followed the [ArviZ AI usage policy](https://python.arviz.org/en/latest/contributing/ai_policy.html).
+- [ ] I reviewed the changes and ran the relevant tests and style checks.
+- [ ] I updated tests and documentation where needed.
