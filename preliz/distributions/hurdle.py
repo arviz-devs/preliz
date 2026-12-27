@@ -1,7 +1,9 @@
 import numpy as np
+from scipy.integrate import quad
 
 from preliz.distributions.distributions import DistributionTransformer
-from preliz.internal.distribution_helper import all_not_none, eps
+from preliz.internal.distribution_helper import all_not_none, eps, numerical_integral
+from preliz.internal.special import xlogx
 
 
 class Hurdle(DistributionTransformer):
@@ -74,13 +76,12 @@ class Hurdle(DistributionTransformer):
         self.support = self.dist.support
         self.params_support = (*self.dist.params_support, (0, 1))
 
+    def _positive_support(self, support):
+        lower, upper = self._finite_endpoints(support)
+        return max(lower, 1 if self.kind == "discrete" else eps), upper
+
     def mean(self):
-        x_values = self.xvals("full")
-        pdf = self.pdf(x_values)
-        if self.kind == "discrete":
-            return np.sum(x_values * pdf)
-        else:
-            return np.trapezoid(x_values * pdf, x_values)
+        return numerical_integral(self, lambda x: x * self.pdf(x), self._positive_support("full"))
 
     def mode(self):
         if self.kind == "discrete":
@@ -96,12 +97,11 @@ class Hurdle(DistributionTransformer):
         return self.ppf(0.5)
 
     def var(self):
-        x_values = self.xvals("full")
-        pdf = self.pdf(x_values)
-        if self.kind == "discrete":
-            return np.sum((x_values - self.mean()) ** 2 * pdf)
-        else:
-            return np.trapezoid((x_values - self.mean()) ** 2 * pdf, x_values)
+        mean = self.mean()
+        atom = (1 - self.psi) * mean**2
+        return atom + numerical_integral(
+            self, lambda x: (x - mean) ** 2 * self.pdf(x), self._positive_support("full")
+        )
 
     def std(self):
         return self.var() ** 0.5
@@ -162,12 +162,25 @@ class Hurdle(DistributionTransformer):
         return pdf_values
 
     def entropy(self):
-        x_values = self.xvals("restricted")
-        logpdf = self.logpdf(x_values)
+        atom = -xlogx(1 - self.psi)
+        if self.psi == 0:
+            return atom
         if self.kind == "discrete":
-            return -np.sum(np.exp(logpdf) * logpdf)
-        else:
-            return -np.trapezoid(np.exp(logpdf) * logpdf, x_values)
+            return atom - numerical_integral(
+                self, lambda x: xlogx(self.pdf(x)), self._positive_support("restricted")
+            )
+
+        lower_cdf = self.dist.cdf(eps)
+        positive_mass = 1 - lower_cdf
+        log_scale = np.log(self.psi) - np.log1p(-lower_cdf)
+
+        # Integrate the expected log density over the conditional quantiles.
+        def log_density(q):
+            x = self.dist.ppf(lower_cdf + positive_mass * q)
+            return self.dist.logpdf(x) + log_scale
+
+        expected_log_density, _ = quad(log_density, 0, 1)
+        return atom - self.psi * expected_log_density
 
     def _fit_moments(self, mean, sigma):
         self.dist._fit_moments(mean, sigma)

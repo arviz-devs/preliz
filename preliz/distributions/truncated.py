@@ -1,7 +1,13 @@
 import numpy as np
 
 from preliz.distributions.distributions import DistributionTransformer
-from preliz.internal.distribution_helper import all_not_none, num_kurtosis, num_skewness
+from preliz.internal.distribution_helper import (
+    all_not_none,
+    num_kurtosis,
+    num_skewness,
+    numerical_integral,
+)
+from preliz.internal.special import xlogx
 
 
 class Truncated(DistributionTransformer):
@@ -80,12 +86,7 @@ class Truncated(DistributionTransformer):
         self.params_support = (*self.dist.params_support, self.dist.support, self.dist.support)
 
     def mean(self):
-        x_values = self.xvals("full")
-        pdf = self.pdf(x_values)
-        if self.kind == "discrete":
-            return np.sum(x_values * pdf)
-        else:
-            return np.trapezoid(x_values * pdf, x_values)
+        return numerical_integral(self, lambda x: x * self.pdf(x), "full")
 
     def mode(self):
         if self.kind == "discrete":
@@ -101,12 +102,8 @@ class Truncated(DistributionTransformer):
         return self.ppf(0.5)
 
     def var(self):
-        x_values = self.xvals("full")
-        pdf = self.pdf(x_values)
-        if self.kind == "discrete":
-            return np.sum((x_values - self.mean()) ** 2 * pdf)
-        else:
-            return np.trapezoid((x_values - self.mean()) ** 2 * pdf, x_values)
+        mean = self.mean()
+        return numerical_integral(self, lambda x: (x - mean) ** 2 * self.pdf(x), "full")
 
     def std(self):
         return self.var() ** 0.5
@@ -145,12 +142,7 @@ class Truncated(DistributionTransformer):
         return np.where((x < self.lower) | (x > self.upper), -np.inf, vals)
 
     def entropy(self):
-        x_values = self.xvals("restricted")
-        logpdf = self.logpdf(x_values)
-        if self.kind == "discrete":
-            return -np.sum(np.exp(logpdf) * logpdf)
-        else:
-            return -np.trapezoid(np.exp(logpdf) * logpdf, x_values)
+        return -numerical_integral(self, lambda x: xlogx(self.pdf(x)), "restricted")
 
     def _fit_moments(self, mean, sigma):
         self.dist._fit_moments(mean, sigma)
