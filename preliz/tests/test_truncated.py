@@ -3,7 +3,15 @@ import pytest
 from numpy.testing import assert_allclose, assert_almost_equal
 from scipy import stats
 
-from preliz.distributions import NegativeBinomial, Normal, Poisson, Truncated, TruncatedNormal
+from preliz.distributions import (
+    Binomial,
+    Categorical,
+    NegativeBinomial,
+    Normal,
+    Poisson,
+    Truncated,
+    TruncatedNormal,
+)
 
 
 def test_truncated():
@@ -86,3 +94,22 @@ def test_truncated_wide_discrete_support(dist, scipy_dist, lower):
 
 def test_truncated_wide_discrete_support_mode():
     assert Truncated(Poisson(500.5), lower=0).mode() == 500
+
+
+def test_truncated_discrete_entropy_with_a_gap():
+    p = np.ones(501)
+    p[1] = 0
+    p[-1] = 0.001
+    p /= p.sum()
+
+    dist = Truncated(Categorical(p), lower=0)
+    assert_allclose(dist.entropy(), stats.entropy(p), atol=1e-4)
+
+
+def test_truncated_discrete_support_over_a_million_values():
+    base = Binomial(2_000_000, 40_201.4 / 2_000_000)
+    dist = Truncated(base, lower=0)
+
+    assert_allclose(dist.mean(), base.mean())
+    assert_allclose(dist.var(), base.var())
+    assert dist.mode() == base.mode()

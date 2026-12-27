@@ -7,8 +7,8 @@ import numpy as np
 from scipy.optimize import brentq, least_squares, minimize, minimize_scalar, root_scalar
 from scipy.special import i0, i0e, i1, i1e
 
+from preliz.internal.distribution_helper import discrete_xval_batches
 from preliz.internal.distribution_helper import init_vals as default_vals
-from preliz.internal.distribution_helper import summation_xvals
 
 
 def optimize_max_ent(dist, lower, upper, mass, none_idx, fixed_params, fixed_stat):
@@ -598,9 +598,17 @@ def find_discrete_mode(dist):
     int
         Mode of the distribution
     """
-    x_vals = summation_xvals(dist, "full")
-    pmf_vals = dist.pdf(x_vals)
-    return int(x_vals[np.argmax(pmf_vals)])
+    best_logpmf = -np.inf
+    mode = None
+    for x_vals in discrete_xval_batches(dist, "full"):
+        logpmf = dist.logpdf(x_vals)
+        idx = np.argmax(logpmf)
+        if mode is None or logpmf[idx] > best_logpmf:
+            best_logpmf = logpmf[idx]
+            mode = int(x_vals[idx])
+    if mode is None:
+        raise ValueError("The support contains no integer values.")
+    return mode
 
 
 def find_ppf(dist, q):

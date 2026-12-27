@@ -84,33 +84,34 @@ def process_extra(input_string):
     return result_dict
 
 
-def summation_xvals(dist, support):
-    """Values to sum over, every integer for discrete supports of up to a million values."""
+def discrete_xval_batches(dist, support):
+    """Yield every integer between the endpoints in bounded batches."""
+    lower, upper = dist._finite_endpoints(support)
+    batch_size = 100_000
+    lower, upper = int(np.ceil(lower)), int(np.floor(upper))
+    for start in range(lower, upper + 1, batch_size):
+        stop = min(start + batch_size - 1, upper)
+        yield dist.xvals((start, stop), n_points=batch_size)
+
+
+def numerical_integral(dist, integrand, support):
+    """Sum a discrete integrand or integrate it on the continuous grid."""
     if dist.kind == "discrete":
-        return dist.xvals(support, n_points=10**6)
-    return dist.xvals(support)
+        return sum(np.sum(integrand(x)) for x in discrete_xval_batches(dist, support))
+    x = dist.xvals(support)
+    return np.trapezoid(integrand(x), x)
 
 
 def num_skewness(dist):
     mean = dist.mean()
     std = dist.std()
-    x_values = summation_xvals(dist, "full")
-    pdf = dist.pdf(x_values)
-    if dist.kind == "discrete":
-        return np.sum(((x_values - mean) / std) ** 3 * pdf)
-    else:
-        return np.trapezoid(((x_values - mean) / std) ** 3 * pdf, x_values)
+    return numerical_integral(dist, lambda x: ((x - mean) / std) ** 3 * dist.pdf(x), "full")
 
 
 def num_kurtosis(dist):
     mean = dist.mean()
     std = dist.std()
-    x_values = summation_xvals(dist, "full")
-    pdf = dist.pdf(x_values)
-    if dist.kind == "discrete":
-        return np.sum(((x_values - mean) / std) ** 4 * pdf) - 3
-    else:
-        return np.trapezoid(((x_values - mean) / std) ** 4 * pdf, x_values) - 3
+    return numerical_integral(dist, lambda x: ((x - mean) / std) ** 4 * dist.pdf(x), "full") - 3
 
 
 def pytensor_jit(func=None, static_shapes=None, **compile_kwargs):
@@ -131,15 +132,18 @@ def pytensor_jit(func=None, static_shapes=None, **compile_kwargs):
         def inner_func(*args, signature_to_function=signature_to_function):
             args = tuple(np.asarray(a) for a in args)
             names = list(_inspect_signature(func).parameters)
-            local_static_shapes = {name: {axis if axis >= 0 else ndim + axis
-                                          for axis in static_shapes_.get(name, ())}
-                                   for name, ndim in zip(names, (a.ndim for a in args))
-                                   }
+            local_static_shapes = {
+                name: {axis if axis >= 0 else ndim + axis for axis in static_shapes_.get(name, ())}
+                for name, ndim in zip(names, (a.ndim for a in args))
+            }
             signature = tuple(
-                (tuple(
-                    a.shape[i] if i in local_static_shapes.get(name, ()) else (s == 1)
-                    for i, s in enumerate(a.shape)
-                ), a.dtype)
+                (
+                    tuple(
+                        a.shape[i] if i in local_static_shapes.get(name, ()) else (s == 1)
+                        for i, s in enumerate(a.shape)
+                    ),
+                    a.dtype,
+                )
                 for name, a in zip(names, args)
             )
             try:
@@ -148,10 +152,14 @@ def pytensor_jit(func=None, static_shapes=None, **compile_kwargs):
                 pass
 
             symbolic_args = [
-                tensor(shape=tuple(
-                    a.shape[i] if i in local_static_shapes.get(name, ())
-                    else (1 if bcast_pattern[i] else None)
-                    for i in range(a.ndim)), dtype=dtype,
+                tensor(
+                    shape=tuple(
+                        a.shape[i]
+                        if i in local_static_shapes.get(name, ())
+                        else (1 if bcast_pattern[i] else None)
+                        for i in range(a.ndim)
+                    ),
+                    dtype=dtype,
                 )
                 for name, a, (bcast_pattern, dtype) in zip(names, args, signature)
             ]
@@ -162,6 +170,7 @@ def pytensor_jit(func=None, static_shapes=None, **compile_kwargs):
                 **compile_kwargs,
             )
             return compiled_func(*args)
+
         return inner_func
 
     if func is None:
@@ -186,31 +195,47 @@ def pytensor_rng_jit(_func=None, static_shapes=None, **compile_kwargs):
 
             names = list(_inspect_signature(func).parameters)
 
-            local_static_shapes = {name: {axis if axis >= 0 else ndim + axis
-                                          for axis in static_shapes_.get(name, ())}
-                                   for name, ndim in zip(names, (a.ndim for a in args))
-                                   }
+            local_static_shapes = {
+                name: {axis if axis >= 0 else ndim + axis for axis in static_shapes_.get(name, ())}
+                for name, ndim in zip(names, (a.ndim for a in args))
+            }
 
             try:
                 if size is None:
-                    signature = (*((
-                        tuple(
-                            a.shape[i] if i in local_static_shapes.get(name, ()) else (s == 1)
-                            for i, s in enumerate(a.shape)
-                        ), a.dtype)
-                        for name, a in zip(names, args)
-                    ),None)
+                    signature = (
+                        *(
+                            (
+                                tuple(
+                                    a.shape[i]
+                                    if i in local_static_shapes.get(name, ())
+                                    else (s == 1)
+                                    for i, s in enumerate(a.shape)
+                                ),
+                                a.dtype,
+                            )
+                            for name, a in zip(names, args)
+                        ),
+                        None,
+                    )
                     return signature_to_function[signature](*args, rng)
                 else:
                     if isinstance(size, (int | np.integer)):
                         size = (size,)
                     size = np.asarray(size, dtype="int64")
-                    signature = (*((tuple(
-                        a.shape[i] if i in local_static_shapes.get(name, ()) else (s == 1)
-                        for i, s in enumerate(a.shape)
-                    ), a.dtype,
-                    )
-                        for name, a in zip(names, args)), tuple(size),
+                    signature = (
+                        *(
+                            (
+                                tuple(
+                                    a.shape[i]
+                                    if i in local_static_shapes.get(name, ())
+                                    else (s == 1)
+                                    for i, s in enumerate(a.shape)
+                                ),
+                                a.dtype,
+                            )
+                            for name, a in zip(names, args)
+                        ),
+                        tuple(size),
                     )
                     return signature_to_function[signature](*args, size, rng)
 
@@ -220,15 +245,14 @@ def pytensor_rng_jit(_func=None, static_shapes=None, **compile_kwargs):
             symbolic_args = [
                 tensor(
                     shape=tuple(
-                        a.shape[i] if i in local_static_shapes.get(name, ())
+                        a.shape[i]
+                        if i in local_static_shapes.get(name, ())
                         else (1 if bcast_pattern[i] else None)
                         for i in range(a.ndim)
                     ),
                     dtype=dtype,
                 )
-                for name, a, (bcast_pattern, dtype) in zip(
-                    names, args, signature[:-1]
-                )
+                for name, a, (bcast_pattern, dtype) in zip(names, args, signature[:-1])
             ]
 
             symbolic_size = (
@@ -244,13 +268,18 @@ def pytensor_rng_jit(_func=None, static_shapes=None, **compile_kwargs):
             if size is None:
                 symbolic_inputs = [*symbolic_args, mutable_rng]
             else:
-                symbolic_inputs = [*symbolic_args, symbolic_size, mutable_rng,]
+                symbolic_inputs = [
+                    *symbolic_args,
+                    symbolic_size,
+                    mutable_rng,
+                ]
             signature_to_function[signature] = compiled_func = function(
                 symbolic_inputs,
                 symbolic_out,
                 **compile_kwargs,
             )
             return compiled_func(*args, rng) if size is None else compiled_func(*args, size, rng)
+
         return inner_func
 
     if _func is None:
@@ -308,7 +337,7 @@ init_vals = {
     "Truncated": {"lower": -10, "upper": 10},
     "Censored": {"lower": -10, "upper": 10},
     "Dirichlet": {"alpha": [1.0, 1.0, 1.0]},
-    "Wishart": {"nu": 5, "V": np.array([[2.0, 0.5], [0.5, 1.0]])}
+    "Wishart": {"nu": 5, "V": np.array([[2.0, 0.5], [0.5, 1.0]])},
 }
 
 

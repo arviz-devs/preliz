@@ -6,6 +6,7 @@ from scipy import stats
 from preliz.distributions import (
     DiscreteUniform,
     Gamma,
+    HalfCauchy,
     Hurdle,
     LogNormal,
     NegativeBinomial,
@@ -18,16 +19,16 @@ from preliz.internal.distribution_helper import eps
 
 
 @pytest.mark.parametrize(
-    "dist",
+    "dist, scipy_dist",
     [
-        (Gamma(3, 5)),
-        (LogNormal(0, 0.5)),
-        (Normal(0, 2)),
-        (Poisson(3.5)),
-        (NegativeBinomial(3, 5)),
+        (Gamma(3, 5), stats.gamma(3, scale=1 / 5)),
+        (LogNormal(0, 0.5), stats.lognorm(0.5)),
+        (Normal(0, 2), stats.halfnorm(scale=2)),
+        (Poisson(3.5), None),
+        (NegativeBinomial(3, 5), None),
     ],
 )
-def test_hurdle_vs_truncated(dist):
+def test_hurdle_vs_truncated(dist, scipy_dist):
     if dist.kind == "discrete":
         lower = 1
     else:
@@ -45,7 +46,8 @@ def test_hurdle_vs_truncated(dist):
     assert_almost_equal(hurdle_dist.mean(), base_dist.mean(), decimal=2)
     assert_almost_equal(hurdle_dist.var(), base_dist.var(), decimal=3)
     assert_almost_equal(hurdle_dist.std(), base_dist.std(), decimal=4)
-    assert_almost_equal(hurdle_dist.entropy(), base_dist.entropy())
+    expected_entropy = base_dist.entropy() if scipy_dist is None else scipy_dist.entropy()
+    assert_allclose(hurdle_dist.entropy(), expected_entropy)
 
     few_rvs = hurdle_dist.rvs(20, random_state=rng)
     assert_almost_equal(hurdle_dist.pdf(few_rvs), base_dist.pdf(few_rvs))
@@ -110,3 +112,10 @@ def test_hurdle_discrete_point_mass(dist, scipy_dist):
     hurdle_dist = Hurdle(dist, psi=psi)
     assert_allclose(hurdle_dist.var(), var)
     assert_allclose(hurdle_dist.entropy(), entropy)
+
+
+def test_hurdle_heavy_tailed_entropy():
+    psi = 0.6
+    dist = Hurdle(HalfCauchy(1), psi=psi)
+    expected = stats.entropy([psi, 1 - psi]) + psi * stats.halfcauchy.entropy()
+    assert_allclose(dist.entropy(), expected)
