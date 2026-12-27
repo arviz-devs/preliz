@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a problem you encountered while using PreliZ.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues before submitting and follow the
+        [ArviZ AI usage policy](https://python.arviz.org/en/latest/contributing/ai_policy.html).
+  - type: textarea
+    id: context
+    attributes:
+      label: What were you trying to do?
+      description: Explain what happened, what you expected, and how the problem affects your work.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal PreliZ example or link to a runnable notebook.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Traceback or plot
+      description: Include the full traceback or a screenshot of the output if it helps show the problem.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Include PreliZ, Python, and any relevant packages. Include your operating system if it matters.
+    validations:
+      required: true

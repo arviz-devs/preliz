@@ -1,0 +1,20 @@
+name: Usage question
+description: Ask how to use PreliZ.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [PreliZ documentation](https://preliz.readthedocs.io/) and
+        follow the [ArviZ AI usage policy](https://python.arviz.org/en/latest/contributing/ai_policy.html).
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to do with PreliZ?
+      description: Describe your goal and what you have tried.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example and context
+      description: Share a minimal example or notebook, the PreliZ version, and any relevant plots or documentation.
